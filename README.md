@@ -2,7 +2,7 @@
 
 A hands-on engineering lab documenting my journey of learning and building stateful workflows, LLM-powered applications and AI agents using **Python, LangChain and LangGraph**.
 
-This repository contains practical implementations, experiments and progressively advanced concepts, starting with fundamental graph structures and moving towards building LLM-powered agents capable of maintaining conversational context, using tools and interacting with external systems.
+This repository contains practical implementations, experiments and progressively advanced concepts, starting with fundamental graph structures and moving towards building LLM-powered agents capable of maintaining conversational context, using tools, retrieving information from documents and interacting with external systems.
 
 The goal is to understand how agentic systems work under the hood by implementing concepts, experimenting with different approaches and building everything incrementally.
 
@@ -36,10 +36,11 @@ LangGraph-Lab/
 │       └── Looping.ipynb
 │
 ├── AI Agents/
-│   ├── agent_bot.py
+│   ├── Agent_Bot.py
 │   ├── memory_agent.py
 │   ├── ReAct.py
-│   └── Drafter.py
+│   ├── Drafter.py
+│   └── RAG_Agent.py
 │
 ├── .gitignore
 └── README.md
@@ -95,13 +96,13 @@ Exploring looping and repeated execution patterns in LangGraph, including an aut
 
 ## AI Agents
 
-The `AI Agents/` directory contains standalone implementations of LLM-powered agents, progressively introducing conversational context, tool calling, graph-based control flow and document operations.
+The `AI Agents/` directory contains standalone implementations of LLM-powered agents, progressively introducing conversational context, tool calling, graph-based control flow, document operations and retrieval-augmented generation.
 
-All four agents currently use **Qwen 2.5 1.5B** through Ollama and LangChain's `ChatOllama` integration.
+The agents use **Qwen 2.5 1.5B** through Ollama and LangChain's `ChatOllama` integration for language generation. The RAG implementation additionally uses **Nomic Embed Text** for document embeddings.
 
 ### Agent 1: Basic LLM-Powered Agent
 
-**File:** `agent_bot.py`
+**File:** `Agent_Bot.py`
 
 Built my first interactive LLM-powered agent using LangGraph and Ollama.
 
@@ -431,6 +432,121 @@ This implementation introduces practical tool-driven workflows and demonstrates 
 
 ---
 
+### Agent 5: RAG Agent (Retrieval-Augmented Generation)
+
+**File:** `RAG_Agent.py`
+
+Built a document-based question-answering agent using Retrieval-Augmented Generation (RAG), LangGraph, LangChain, Ollama and ChromaDB.
+
+The agent allows users to ask questions about a PDF document containing Michael Burry case studies. Instead of relying entirely on the LLM's internal knowledge, it retrieves relevant document chunks and supplies them as context to the language model before generating an answer.
+
+This implementation introduces document ingestion, text chunking, embeddings, vector storage, semantic retrieval and retrieval-based tool calling within a LangGraph workflow.
+
+**Language Model:** Qwen 2.5 1.5B  
+**Embedding Model:** Nomic Embed Text  
+**Inference:** Ollama  
+**Vector Database:** ChromaDB  
+**LLM Integration:** LangChain ChatOllama
+
+**Implementation details:**
+
+- Used `pypdf` and `PdfReader` to load and extract text from the Michael Burry case studies PDF.
+- Converted extracted PDF pages into LangChain `Document` objects.
+- Stored document metadata, including the source filename and original page number.
+- Used `RecursiveCharacterTextSplitter` to split the extracted content into manageable chunks.
+- Configured a chunk size of 1000 characters with an overlap of 200 characters.
+- Initialized `OllamaEmbeddings` using the `nomic-embed-text` model to generate document embeddings.
+- Created a persistent ChromaDB vector store using `langchain_chroma`.
+- Stored the document chunks and their embeddings in a local `chroma_db` directory.
+- Added a collection-count check to avoid inserting the same initial set of chunks every time the script runs.
+- Created a retriever using similarity search with `k=5` to retrieve the five most relevant chunks.
+- Implemented a `retriever_tool` using LangChain's `@tool` decorator to search the PDF knowledge base.
+- Included document source and page metadata in the retrieved results.
+- Bound the retrieval tool to the LLM using `bind_tools()`.
+- Defined a custom `AgentState` using `TypedDict` and `add_messages` to manage graph messages.
+- Created an LLM node that combines the system prompt with the conversation messages.
+- Implemented conditional routing to determine whether the LLM should execute the retrieval tool or finish the response.
+- Used LangGraph's prebuilt `ToolNode` to execute retrieval tool calls.
+- Connected the tools node back to the LLM node, allowing the model to process retrieved context and generate an answer.
+- Configured the system prompt to encourage document-grounded answers, discourage unsupported claims and request page citations.
+- Added a recursion limit to control graph execution.
+- Implemented an interactive terminal interface for asking questions about the PDF.
+
+**RAG Workflow:**
+
+```text
+          PDF Document
+                |
+                v
+         Extract PDF Text
+                |
+                v
+          Split into Chunks
+                |
+                v
+         Generate Embeddings
+                |
+                v
+          Store in ChromaDB
+                |
+                v
+          User Question
+                |
+                v
+           LLM Agent
+                |
+                v
+        Retriever Tool Call
+                |
+                v
+          Semantic Search
+                |
+                v
+        Retrieve Top 5 Chunks
+                |
+                v
+        Return Retrieved Context
+                |
+                v
+            LLM Agent
+                |
+                v
+        Generate Grounded Answer
+                |
+                v
+               END
+```
+
+**Current capabilities:**
+
+- Loads and extracts text from a PDF document.
+- Preserves page-level metadata for retrieved document chunks.
+- Splits documents into overlapping text chunks.
+- Generates embeddings locally using Nomic Embed Text through Ollama.
+- Stores embeddings in a persistent ChromaDB vector store.
+- Retrieves relevant document chunks through similarity search.
+- Exposes document retrieval as an LLM-callable tool.
+- Uses LangGraph conditional routing to manage retrieval and response generation.
+- Supplies retrieved document content to the LLM as context.
+- Instructs the LLM to answer using the document and include page citations.
+- Supports repeated questions through an interactive terminal interface.
+
+**Current limitations:**
+
+- Currently works with a single predefined PDF document.
+- PDF text extraction does not include OCR for scanned or image-based pages.
+- Retrieval uses basic similarity search without reranking or advanced retrieval strategies.
+- Retrieval is configured to return five chunks per query.
+- The current collection initialization checks whether the collection is empty; it does not automatically detect changes to the source PDF or update existing embeddings.
+- No document upload interface or dynamic knowledge-base management implemented.
+- No advanced retrieval evaluation or answer-quality evaluation implemented.
+- Page citations depend on the retrieved metadata and the LLM correctly using it.
+- No persistent conversational checkpointing or long-term chat memory implemented.
+
+This implementation introduces Retrieval-Augmented Generation and demonstrates how an LLM can retrieve relevant information from an external knowledge base through tool calling and LangGraph orchestration.
+
+---
+
 ## Tech Stack
 
 | Technology | Purpose |
@@ -438,9 +554,14 @@ This implementation introduces practical tool-driven workflows and demonstrates 
 | Python | Primary programming language |
 | LangGraph | Graph-based workflows and agent orchestration |
 | LangChain Core | Message abstractions, tool definitions and LLM integration |
-| LangChain Ollama | Integration with locally running language models |
-| Ollama | Local LLM inference |
-| Qwen 2.5 1.5B | Language model used across the four agents |
+| LangChain Ollama | Integration with locally running language models and embeddings |
+| LangChain Chroma | Integration with the Chroma vector database |
+| LangChain Text Splitters | Splitting documents into manageable text chunks |
+| Ollama | Local LLM inference and embedding generation |
+| Qwen 2.5 1.5B | Language model used for agent responses |
+| Nomic Embed Text | Embedding model used for semantic document retrieval |
+| ChromaDB | Vector storage and similarity search |
+| PyPDF | PDF text extraction |
 | Jupyter Notebook | Graph experiments and implementations |
 | python-dotenv | Environment variable loading |
 
@@ -467,6 +588,16 @@ This repository progressively explores the following concepts:
 - Streaming graph execution.
 - Application-level document state management.
 - Local file operations through agent tools.
+- Retrieval-Augmented Generation (RAG).
+- PDF document loading and text extraction.
+- Recursive character text splitting.
+- Chunk size and overlap.
+- Text embeddings and vector representations.
+- Vector databases and persistent vector storage.
+- Semantic similarity search.
+- Retriever tools and retrieval-based workflows.
+- Grounded answer generation using retrieved context.
+- Source metadata and page-level citations.
 
 ---
 
@@ -482,9 +613,10 @@ Future areas of exploration include:
 - Advanced tool calling and error handling.
 - Human-in-the-loop workflows and approval mechanisms.
 - Multi-agent architectures.
-- Retrieval-Augmented Generation (RAG).
-- Vector databases and semantic search.
-- Agent evaluation and reliability.
+- Advanced RAG techniques and retrieval optimization.
+- Hybrid search and reranking.
+- Dynamic document ingestion and knowledge-base management.
+- Agent evaluation and RAG evaluation.
 - Structured outputs and validation.
 - Production-oriented agent architecture.
 
@@ -499,7 +631,9 @@ The repository is organized to maintain a clear progression from fundamental gra
 The focus is on understanding the underlying concepts, writing implementations, experimenting with different approaches and maintaining meaningful documentation and Git history.
 
 ---
+
 New experiments, implementations and improvements will be added as the lab evolves.
+
 ---
 
 **Built as a continuous learning and engineering project.**
