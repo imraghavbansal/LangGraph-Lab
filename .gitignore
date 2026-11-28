@@ -9,3 +9,8 @@ __pycache__/
 .vscode/
 # Local conversation logs
 logging.txt
+# RAG Agent local data
+AI Agents/*.pdf
+AI Agents/chroma.sqlite3
+AI Agents/chroma_db/
+AI Agents/*-*-*-*-*/
